@@ -1,0 +1,20 @@
+/* Pantalla SALÓN. Dueño: Colaborador A. */
+.split { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.mesas { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.mesa { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-align: left; min-height: 112px; }
+.mesa.ocupada { border-color: var(--ambar); } .mesa.por_cobrar { border-color: var(--aji); }
+.mesa.sel { outline: 3px solid var(--verde); outline-offset: 2px; }
+.mesa-n { font: 700 26px Georgia, serif; line-height: 1; } .mesa-sub { color: var(--muted); font-size: 12px; }
+.mesa-total { font-weight: 700; font-variant-numeric: tabular-nums; }
+.aviso { font-size: 12px; font-weight: 700; color: var(--ok-ink); background: var(--ok-bg); padding: 2px 8px; border-radius: 8px; }
+.panel { position: sticky; top: 72px; }
+.menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.plato { display: flex; flex-direction: column; text-align: left; gap: 2px; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.plato:hover { border-color: var(--verde); } .plato b { font-size: 13px; color: var(--verde); }
+.lineas { list-style: none; margin: 0; padding: 0; }
+.lineas li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.lineas li > span:first-child { flex: 1 1 100%; font-weight: 600; }
+.lineas input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 13px; }
+.nota { font-size: 12px; color: var(--muted); font-style: italic; }
+.fila-total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 10px; font-size: 17px; }
