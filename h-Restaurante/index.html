@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototipo Sistema Restaurante</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/salon.css">
+  <link rel="stylesheet" href="css/kds.css">
+  <link rel="stylesheet" href="css/produccion.css">
+  <link rel="stylesheet" href="css/caja.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <!-- El orden importa: datos y estado primero, pantallas después, app al final. -->
+  <script src="js/datos.js"></script>
+  <script src="js/inventario.js"></script>
+  <script src="js/estado.js"></script>
+  <script src="js/salon.js"></script>
+  <script src="js/kds.js"></script>
+  <script src="js/cocina.js"></script>
+  <script src="js/barra.js"></script>
+  <script src="js/produccion.js"></script>
+  <script src="js/caja.js"></script>
+  <script src="js/acceso.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
