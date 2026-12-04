@@ -1,6 +1,0 @@
-/* Pantalla PRODUCCIÓN (preparaciones base e inventario). Dueño: Colaborador B. */
-.prod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .prod-grid { grid-template-columns: 1fr; } }
-.barra-stock { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 80px; }
-.barra-stock > i { display: block; height: 100%; background: var(--verde); }
-.barra-stock.bajo > i { background: var(--aji); }
