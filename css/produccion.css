@@ -4,3 +4,11 @@
 .barra-stock { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; min-width: 80px; }
 .barra-stock > i { display: block; height: 100%; background: var(--verde); }
 .barra-stock.bajo > i { background: var(--aji); }
+
+/* B2: tabla de costo y margen (ocupa todo el ancho y se desplaza en celular) */
+.card-ancha { grid-column: 1 / -1; }
+.tabla-scroll { overflow-x: auto; }
+.tabla-scroll table { min-width: 560px; }
+/* En celular las tarjetas no deben ensanchar la página: cada tarjeta se desplaza sola si hace falta */
+.prod-grid > * { min-width: 0; }
+.prod-grid .card { overflow-x: auto; }
