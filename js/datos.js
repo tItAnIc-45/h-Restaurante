@@ -27,11 +27,11 @@ window.App = window.App || {};
   ];
 
   A.MENU = [
-    { id: 'lomo',      nombre: 'Lomo saltado',          precio: 36, estacion: 'cocina' },
-    { id: 'aji',       nombre: 'Ají de gallina',        precio: 32, estacion: 'cocina' },
-    { id: 'ceviche',   nombre: 'Ceviche clásico',       precio: 38, estacion: 'cocina' },
-    { id: 'arroz',     nombre: 'Arroz con mariscos',    precio: 42, estacion: 'cocina' },
-    { id: 'huancaina', nombre: 'Papa a la huancaína',   precio: 18, estacion: 'cocina' },
+    { id: 'lomo',      nombre: 'Lomo saltado',          precio: 36, estacion: 'cocina', subestacion: 'caliente' },
+    { id: 'aji',       nombre: 'Ají de gallina',        precio: 32, estacion: 'cocina', subestacion: 'caliente' },
+    { id: 'ceviche',   nombre: 'Ceviche clásico',       precio: 38, estacion: 'cocina', subestacion: 'fria' },
+    { id: 'arroz',     nombre: 'Arroz con mariscos',    precio: 42, estacion: 'cocina', subestacion: 'caliente' },
+    { id: 'huancaina', nombre: 'Papa a la huancaína',   precio: 18, estacion: 'cocina', subestacion: 'fria' },
     { id: 'pisco',     nombre: 'Pisco sour',            precio: 24, estacion: 'barra' },
     { id: 'chicha',    nombre: 'Chicha morada (jarra)', precio: 14, estacion: 'barra' },
     { id: 'cerveza',   nombre: 'Cerveza',               precio: 10, estacion: 'barra' },

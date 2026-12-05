@@ -1,9 +1,25 @@
 /*
- * PANTALLA PRODUCCIÓN: preparaciones base (tandas) e inventario de insumos.
+ * PANTALLA PRODUCCIÓN: preparaciones base (tandas), inventario de insumos y costo de cada plato.
  * Dueño: Colaborador B.
  */
 (function (A) {
   function pct(v, max) { return Math.max(0, Math.min(100, Math.round(v / max * 100))); }
+
+  // B2: costo de insumos / precio SIN IGV. Umbrales a confirmar con el equipo (L3).
+  const COSTO_BUENO = 30;  // hasta 30 %  -> Bueno
+  const COSTO_ALTO = 40;   // hasta 40 %  -> Revisar; más de 40 % -> Alto
+
+  function filaCosto(p) {
+    const base = A.desglose(p.precio).base, receta = A.RECETAS[p.id];
+    const cab = `<tr><td>${A.esc(p.nombre)}</td>`;
+    if (!receta) return cab + `<td class="num">—</td><td class="num">${A.fmt(base)}</td><td class="num">—</td><td class="num">—</td><td><span class="chip warn">Falta receta</span></td></tr>`;
+    let costo = 0, desconocido = false;
+    receta.forEach(r => { const i = A.insumo(r.insumo); if (i) costo += r.cant * i.costo; else desconocido = true; });
+    if (desconocido) return cab + `<td class="num">—</td><td class="num">${A.fmt(base)}</td><td class="num">—</td><td class="num">—</td><td><span class="chip bad">Insumo no existe</span></td></tr>`;
+    const porc = costo / base * 100;
+    const chip = porc <= COSTO_BUENO ? '<span class="chip ok">Bueno</span>' : porc <= COSTO_ALTO ? '<span class="chip warn">Revisar</span>' : '<span class="chip bad">Alto</span>';
+    return cab + `<td class="num">${A.fmt(costo)}</td><td class="num">${A.fmt(base)}</td><td class="num">${porc.toFixed(1)} %</td><td class="num">${A.fmt(base - costo)}</td><td>${chip}</td></tr>`;
+  }
 
   A.screens.produccion = {
     titulo: 'Producción',
@@ -22,9 +38,7 @@
           <td>${v < 0 ? '<span class="chip bad">Negativo</span>' : bajo ? '<span class="chip warn">Bajo mínimo</span>' : '<span class="chip ok">OK</span>'}</td>
           <td><button class="btn small" data-ingreso="${i.id}">+ Ingreso</button></td></tr>`;
       }).join('');
-      // Costo del lomo saltado según la receta (misma cuenta de la investigación)
-      const costoLomo = A.RECETAS.lomo.reduce((a, r) => a + r.cant * A.insumo(r.insumo).costo, 0);
-      const precioBase = A.desglose(A.plato('lomo').precio).base;
+      const costos = A.MENU.map(filaCosto).join('');
       const mov = s.auditoria.filter(a => ['producción', 'ingreso inventario'].includes(a.accion)).slice(0, 6)
         .map(a => `<li>${new Date(a.t).toLocaleTimeString('es-PE')} · ${A.esc(a.detalle)}</li>`).join('');
 
@@ -33,10 +47,10 @@
           <table><tr><th>Preparación</th><th class="num">Stock</th><th></th><th>Estado</th><th></th></tr>${prep}</table></div>
         <div class="card"><h3 style="margin-top:0">Insumos</h3>
           <table><tr><th>Insumo</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Estado</th><th></th></tr>${ins}</table>
-          <p class="muted">El stock baja solo cuando cocina empieza un plato que tiene receta (hoy solo el lomo saltado).</p></div>
-        <div class="card"><h3 style="margin-top:0">Costo del lomo saltado</h3>
-          <p>Costo de insumos: <b>${A.fmt(costoLomo)}</b> · Precio sin IGV: <b>${A.fmt(precioBase)}</b> · Costo/precio: <b>${(costoLomo / precioBase * 100).toFixed(1)} %</b></p>
-          <p class="muted">Se compara contra el precio SIN IGV, no contra el de la carta.</p></div>
+          <p class="muted">El stock baja solo cuando cocina empieza un plato que tiene receta.</p></div>
+        <div class="card card-ancha"><h3 style="margin-top:0">Costo y margen por plato</h3>
+          <div class="tabla-scroll"><table><tr><th>Plato</th><th class="num">Costo insumos</th><th class="num">Precio sin IGV</th><th class="num">Costo / precio</th><th class="num">Margen</th><th>Estado</th></tr>${costos}</table></div>
+          <p class="muted">Se compara contra el precio SIN IGV, no contra el de la carta. Bueno: hasta ${COSTO_BUENO} %. Revisar: hasta ${COSTO_ALTO} %. Alto: más de ${COSTO_ALTO} %.</p></div>
         <div class="card"><h3 style="margin-top:0">Últimos movimientos</h3>${mov ? `<ul class="lineas">${mov}</ul>` : '<p class="muted">Aún no hay movimientos.</p>'}</div>
       </div>`;
 
