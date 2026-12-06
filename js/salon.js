@@ -202,7 +202,7 @@
 
     // Menú
     const menu = [['cocina', 'Cocina'], ['barra', 'Barra']].map(([e, n]) => {
-      const platos = A.MENU.filter(x => x.estacion === e && (!q || x.nombre.toLowerCase().includes(q)));
+      const platos = A.MENU.filter(x => x.disponible !== false && x.estacion === e && (!q || x.nombre.toLowerCase().includes(q)));
       return `<h4 class="sec-titulo">${n}</h4><div class="menu">` +
         (platos.length ? platos.map(x => {
           const badge = cantEnBorrador[x.id] ? `<span class="plato-badge">${cantEnBorrador[x.id]}</span>` : '';
