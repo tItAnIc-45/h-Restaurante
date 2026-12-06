@@ -10,7 +10,7 @@
 
   // Constantes
   const ESTADO_MESA = { libre: ['Libre', 'ok'], ocupada: ['Ocupada', 'warn'], por_cobrar: ['Por cobrar', 'bad'] };
-  const ESTADO_ITEM = { pendiente: ['En cola', ''], preparando: ['Preparando', 'warn'], listo: ['Listo para servir', 'ok'], servido: ['Servido', ''] };
+  const ESTADO_ITEM = { pendiente: ['En cola', ''], preparando: ['Preparando', 'warn'], listo: ['Listo', 'ok'], servido: ['Servido', ''] };
 
   // Tiempo
   function tiempoTranscurrido(cuenta) {
@@ -33,24 +33,33 @@
       else if (st === 'ocupada') ocupadas++;
       else if (st === 'por_cobrar') porCobrar++;
     });
-    return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-      <span class="chip ok">Libres: ${libres}</span>
-      <span class="chip warn">Ocupadas: ${ocupadas}</span>
-      <span class="chip bad">Por cobrar: ${porCobrar}</span>
+    return `<div class="resumen-bar">
+      <span class="chip ok"><span class="dot"></span>Libres: ${libres}</span>
+      <span class="chip warn"><span class="dot"></span>Ocupadas: ${ocupadas}</span>
+      <span class="chip bad"><span class="dot"></span>Por cobrar: ${porCobrar}</span>
     </div>`;
   }
 
   // Mesas
   function dibujarMesas() {
-    return dibujarResumenMesas() + ['Salón', 'Terraza'].map(z => `<h3>${z}</h3><div class="mesas">` + A.MESAS.filter(m => m.zona === z).map(m => {
+    return dibujarResumenMesas() + ['Salón', 'Terraza'].map(z => `<h3 class="zona-titulo">${z}</h3><div class="mesas">` + A.MESAS.filter(m => m.zona === z).map(m => {
       const st = A.state.mesas[m.id].estado, cuenta = A.cuentaMesa(m.id);
       const total = A.totalItems(cuenta), listos = cuenta.filter(i => i.estado === 'listo').length;
       const tiempo = st !== 'libre' ? tiempoTranscurrido(cuenta) : '';
       const [txt, cls] = ESTADO_MESA[st];
       return `<button type="button" class="mesa ${st} ${A.ui.mesaSel === m.id ? 'sel' : ''}" data-mesa="${m.id}">
-        <span class="mesa-n">${m.id}</span><span class="mesa-sub">${m.sillas} sillas${tiempo ? ` · ${tiempo}` : ''}</span><span class="chip ${cls}">${txt}</span>
-        ${total ? `<span class="mesa-total">${A.fmt(total)}</span>` : ''}
-        ${listos ? `<span class="aviso">${listos} listo${listos > 1 ? 's' : ''} para servir</span>` : ''}</button>`;
+        <div>
+          <div class="mesa-top">
+            <span class="mesa-n">${m.id}</span>
+            <span class="chip ${cls}">${txt}</span>
+          </div>
+          <div class="mesa-sub">${m.sillas} sillas${tiempo ? ` · ${tiempo}` : ''}</div>
+        </div>
+        <div class="mesa-foot">
+          ${total ? `<span class="mesa-total">${A.fmt(total)}</span>` : ''}
+          ${listos ? `<span class="aviso">${listos} listo${listos > 1 ? 's' : ''} para servir</span>` : ''}
+        </div>
+      </button>`;
     }).join('') + '</div>').join('');
   }
 
@@ -170,7 +179,14 @@
   // Panel
   function dibujarPanel(p) {
     const mesa = A.ui.mesaSel;
-    if (!mesa) { p.innerHTML = '<h3>Pedido</h3><p class="muted">Elige una mesa para tomar el pedido.</p>'; return; }
+    if (!mesa) {
+      p.innerHTML = `<div class="panel-empty">
+        <h3 style="margin:0 0 6px">Sin mesa seleccionada</h3>
+        <p class="muted" style="margin:0">Toca una mesa del salón o terraza para tomar pedido o revisar su cuenta.</p>
+      </div>`;
+      return;
+    }
+
     const infoMesa = A.MESAS.find(m => m.id === mesa);
     const [txtMesa, clsMesa] = ESTADO_MESA[A.state.mesas[mesa].estado];
     const q = A.ui.busqueda.trim().toLowerCase();
@@ -179,49 +195,86 @@
     const sinServir = cuenta.filter(i => i.estado !== 'servido').length;
     const tiempo = A.state.mesas[mesa].estado !== 'libre' ? tiempoTranscurrido(cuenta) : '';
 
+    const cantEnBorrador = {};
+    A.ui.borrador.forEach(l => {
+      cantEnBorrador[l.plato] = (cantEnBorrador[l.plato] || 0) + l.cant;
+    });
+
     // Menú
     const menu = [['cocina', 'Cocina'], ['barra', 'Barra']].map(([e, n]) => {
       const platos = A.MENU.filter(x => x.estacion === e && (!q || x.nombre.toLowerCase().includes(q)));
-      return `<h4>${n}</h4><div class="menu">` +
-        (platos.length ? platos.map(x => `<button type="button" class="plato" data-add="${x.id}"><span>${A.esc(x.nombre)}</span><b>${A.fmt(x.precio)}</b></button>`).join('')
-          : '<p class="muted" style="grid-column:1/-1;margin:4px 0">Sin resultados.</p>') + '</div>';
+      return `<h4 class="sec-titulo">${n}</h4><div class="menu">` +
+        (platos.length ? platos.map(x => {
+          const badge = cantEnBorrador[x.id] ? `<span class="plato-badge">${cantEnBorrador[x.id]}</span>` : '';
+          return `<button type="button" class="plato" data-add="${x.id}">
+            <div class="plato-head"><span>${A.esc(x.nombre)}</span>${badge}</div>
+            <b>${A.fmt(x.precio)}</b>
+          </button>`;
+        }).join('')
+          : '<p class="muted" style="grid-column:1/-1;margin:4px 0;font-size:13px">Sin resultados.</p>') + '</div>';
     }).join('');
 
     // Borrador
+    let subtotalBorrador = 0;
     const borrador = A.ui.borrador.map((l, i) => {
       const pl = A.plato(l.plato);
       if (!pl) return '';
-      return `<li><span>${l.cant} × ${A.esc(pl.nombre)} <span class="muted" style="font-weight:400">(${A.fmt(pl.precio * l.cant)})</span></span>
+      const sub = pl.precio * l.cant;
+      subtotalBorrador += sub;
+      return `<li>
+        <div class="linea-info">
+          <span>${l.cant} × ${A.esc(pl.nombre)}</span>
+          <span class="muted" style="font-weight:600">${A.fmt(sub)}</span>
+        </div>
         <input data-nota="${i}" placeholder="Nota (sin ají, alergia…)" value="${A.esc(l.nota)}">
-        <button type="button" class="btn small ghost" data-menos="${i}">−</button><button type="button" class="btn small ghost" data-mas="${i}">+</button></li>`;
+        <div class="qty-group">
+          <button type="button" class="btn small ghost" data-menos="${i}">−</button>
+          <button type="button" class="btn small ghost" data-mas="${i}">+</button>
+        </div>
+      </li>`;
     }).join('');
 
     // Cuenta
     const enMesa = cuenta.map(i => {
       const [txt, cls] = ESTADO_ITEM[i.estado];
-      return `<li><span>${i.cant} × ${A.esc(i.nombre)} <span class="chip ${cls}">${txt}</span></span>
-        ${i.nota ? `<span class="nota">${A.esc(i.nota)}</span>` : ''}
-        ${i.estado === 'listo' ? `<button type="button" class="btn small primary" data-servir="${i.id}">Servir</button>` : ''}
-        <button type="button" class="btn small danger" data-anular="${i.id}">Anular</button></li>`;
+      return `<li>
+        <div class="linea-info">
+          <span>${i.cant} × ${A.esc(i.nombre)}</span>
+          <span class="chip ${cls}">${txt}</span>
+        </div>
+        ${i.nota ? `<span class="nota">Nota: ${A.esc(i.nota)}</span>` : ''}
+        <div style="display:flex;gap:6px;margin-left:auto">
+          ${i.estado === 'listo' ? `<button type="button" class="btn small primary" data-servir="${i.id}">Servir</button>` : ''}
+          <button type="button" class="btn small danger" data-anular="${i.id}">Anular</button>
+        </div>
+      </li>`;
     }).join('');
 
     // Vista
-    p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <h3 style="margin:0">Mesa ${mesa}${infoMesa ? ` · <span class="muted" style="font-size:14px;font-weight:400">${infoMesa.zona}</span>` : ''}${tiempo ? ` · <span class="muted" style="font-size:13px;font-weight:400">${tiempo}</span>` : ''}</h3>
-      <span class="chip ${clsMesa}">${txtMesa}</span></div>
-      <input id="buscar-plato" type="search" placeholder="Buscar plato o bebida…" value="${A.esc(A.ui.busqueda)}" style="margin-top:8px">
-      <h4>Nuevo pedido</h4>${menu}
-      ${A.ui.borrador.length ? `<ul class="lineas">${borrador}</ul>
-        <div style="display:flex;gap:8px;margin-top:10px">
+    p.innerHTML = `<div class="panel-header">
+        <div>
+          <h3>Mesa ${mesa}</h3>
+          <div class="panel-meta">${infoMesa ? `${infoMesa.zona} · ${infoMesa.sillas} sillas` : ''}${tiempo ? ` · ${tiempo}` : ''}</div>
+        </div>
+        <span class="chip ${clsMesa}">${txtMesa}</span>
+      </div>
+      <input id="buscar-plato" class="search-box" type="search" placeholder="Buscar plato o bebida…" value="${A.esc(A.ui.busqueda)}">
+      ${menu}
+      ${A.ui.borrador.length ? `<div class="borrador-box">
+        <h4 class="sec-titulo">Por enviar (${A.ui.borrador.reduce((s, x) => s + x.cant, 0)})</h4>
+        <ul class="lineas">${borrador}</ul>
+        <div class="fila-subtotal"><span>Subtotal nuevo</span><span>${A.fmt(subtotalBorrador)}</span></div>
+        <div class="acciones-row">
           <button type="button" class="btn ghost" id="limpiar-borrador">Limpiar</button>
-          <button type="button" class="btn primary" id="enviar" style="flex:1">Enviar a cocina y barra</button>
-        </div>` : ''}
-      <h4>En la mesa</h4>
+          <button type="button" class="btn primary" id="enviar" style="flex:1">Enviar pedido</button>
+        </div>
+      </div>` : ''}
+      <h4 class="sec-titulo" style="margin-top:18px">Consumo en mesa</h4>
       ${listosMesa.length > 1 ? `<button type="button" class="btn small primary" id="servir-todo" style="width:100%;margin-bottom:8px">Servir todo lo listo (${listosMesa.length})</button>` : ''}
-      ${cuenta.length ? `<ul class="lineas">${enMesa}</ul>` : '<p class="muted">Sin consumo todavía.</p>'}
-      ${cuenta.length && sinServir > 0 ? `<p class="nota" style="margin-top:8px">Hay ${sinServir} ítem(s) aún sin servir; Caja pedirá que estén servidos al cobrar.</p>` : ''}
-      <div class="fila-total"><span>Total</span><span>${A.fmt(total)}</span></div>
-      <button type="button" class="btn" id="cuenta" style="width:100%;margin-top:10px" ${cuenta.length ? '' : 'disabled'}>Pedir cuenta (pasa a Caja)</button>`;
+      ${cuenta.length ? `<ul class="lineas">${enMesa}</ul>` : '<p class="muted" style="font-size:13px">Sin consumo registrado todavía.</p>'}
+      ${cuenta.length && sinServir > 0 ? `<div class="alerta-caja">Hay ${sinServir} ítem(s) aún sin servir; Caja pedirá que estén servidos al cobrar.</div>` : ''}
+      <div class="fila-total"><span>Total cuenta</span><span>${A.fmt(total)}</span></div>
+      <button type="button" class="btn" id="cuenta" style="width:100%;margin-top:12px" ${cuenta.length ? '' : 'disabled'}>Pedir cuenta (pasa a Caja)</button>`;
 
     enlazarPanel(p);
   }
