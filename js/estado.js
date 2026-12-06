@@ -22,8 +22,11 @@
     return {
       mesas, items: [], comprobantes: [], offline: false,
       sig: { item: 1, comp: 1 },
-      caja: { abierta: true, inicial: 100, movimientos: [], cierre: null },
-      stock, prep, auditoria: []
+      caja: { abierta: true, inicial: 100, movimientos: [], cierre: null, inicio: Date.now() },
+      turnosCaja: [], stock, prep, auditoria: [], panelDemo: null,
+      usuarios: A.USUARIOS.map(u => ({ ...u, activo: true })),
+      menu: A.MENU.map(p => ({ ...p })),
+      configuracion: { igv: A.IGV, umbralDescuadre: A.UMBRAL_DESCUADRE, alertaAmarilla: A.ALERTA_AMARILLA_S, alertaRoja: A.ALERTA_ROJA_S }
     };
   }
 
@@ -33,10 +36,22 @@
   }
   function guardar() { try { localStorage.setItem(KEY, JSON.stringify(A.state)); } catch (e) { /* ignorar */ } }
 
+  function prepararEstado() {
+    // Compatibilidad con datos guardados por versiones anteriores del prototipo.
+    A.state.turnosCaja = A.state.turnosCaja || [];
+    A.state.caja.inicio = A.state.caja.inicio || Date.now();
+    A.state.usuarios = A.state.usuarios || A.USUARIOS.map(u => ({ ...u, activo: true }));
+    A.state.menu = A.state.menu || A.MENU.map(p => ({ ...p }));
+    A.state.menu.forEach(saved => { const p=A.MENU.find(x=>x.id===saved.id); if(p) Object.assign(p,saved); });
+    A.state.configuracion = A.state.configuracion || { igv:A.IGV, umbralDescuadre:A.UMBRAL_DESCUADRE, alertaAmarilla:A.ALERTA_AMARILLA_S, alertaRoja:A.ALERTA_ROJA_S };
+    A.IGV=A.state.configuracion.igv; A.UMBRAL_DESCUADRE=A.state.configuracion.umbralDescuadre;
+    A.ALERTA_AMARILLA_S=A.state.configuracion.alertaAmarilla; A.ALERTA_ROJA_S=A.state.configuracion.alertaRoja;
+  }
   A.state = cargar();
+  prepararEstado();
   A.emit = () => { guardar(); oyentes.forEach(f => f()); };
   window.addEventListener('storage', e => {
-    if (e.key === KEY && e.newValue) { A.state = JSON.parse(e.newValue); oyentes.forEach(f => f()); }
+    if (e.key === KEY && e.newValue) { A.state = JSON.parse(e.newValue); prepararEstado(); oyentes.forEach(f => f()); }
   });
 
   // ---------- Utilidades de cuenta ----------
@@ -45,7 +60,8 @@
   // Los precios YA incluyen IGV. base = total / 1.18
   A.desglose = total => { const base = r2(total / (1 + A.IGV)); return { base, igv: r2(total - base), total: r2(total) }; };
   A.audit = (accion, detalle) => {
-    A.state.auditoria.unshift({ t: Date.now(), accion, detalle });
+    const usuario = A.usuario ? A.usuario() : null;
+    A.state.auditoria.unshift({ t: Date.now(), accion, detalle, usuario: usuario ? usuario.nombre : 'Sistema' });
     A.state.auditoria.length = Math.min(A.state.auditoria.length, 60);
   };
 
@@ -159,15 +175,82 @@
         if (!motivo || !motivo.trim()) return err('Indica el motivo del descuadre');
       }
       A.state.caja.abierta = false;
-      A.state.caja.cierre = { contado: r2(contado), esperado, dif, motivo: motivo || '', t: Date.now() };
+      const usuario = A.usuario ? A.usuario() : null;
+      A.state.caja.cierre = { contado: r2(contado), esperado, dif, motivo: motivo || '', t: Date.now(), usuario: usuario ? usuario.nombre : 'Sistema' };
+      A.state.turnosCaja.unshift({ ...A.state.caja, movimientos: [...A.state.caja.movimientos], cierre: { ...A.state.caja.cierre } });
       A.audit('cierre de caja', 'Diferencia ' + A.fmt(dif));
       A.emit();
       return ok({ dif, esperado });
     },
     abrirCaja(inicial) {
-      A.state.caja = { abierta: true, inicial: Number(inicial) || 0, movimientos: [], cierre: null };
+      A.state.caja = { abierta: true, inicial: Number(inicial) || 0, movimientos: [], cierre: null, inicio: Date.now() };
       A.audit('apertura de caja', A.fmt(inicial));
       A.emit();
+    },
+
+    guardarUsuario(datos) {
+      const u = A.state.usuarios.find(x => x.id === datos.id);
+      if (!u) return err('Usuario no encontrado');
+      const nombre = String(datos.nombre || '').trim();
+      const pin = String(datos.pin || '').trim();
+      if (!nombre) return err('Escribe el nombre');
+      if (!/^\d{4}$/.test(pin)) return err('El PIN debe tener 4 dígitos');
+      if (A.state.usuarios.some(x => x.id !== u.id && x.pin === pin)) return err('Ese PIN ya está en uso');
+      const rol = A.USUARIOS.find(x => x.id === datos.rol);
+      if (!rol) return err('Elige un rol válido');
+      if (u.admin && rol.id !== 'admin') return err('El rol administrador está reservado');
+      if (u.admin && !datos.activo) return err('El administrador principal debe permanecer activo');
+      u.nombre = nombre; u.pin = pin; u.activo = !!datos.activo;
+      u.rol = rol.id; u.detalle = rol.detalle; u.tabs = [...rol.tabs]; u.admin = !!rol.admin;
+      A.audit('acceso actualizado', u.nombre + (u.activo ? ' activado' : ' desactivado'));
+      A.emit(); return ok();
+    },
+    crearUsuario(datos) {
+      const nombre = String(datos.nombre || '').trim(), pin = String(datos.pin || '').trim();
+      const rol = A.USUARIOS.find(x => x.id === datos.rol && x.id !== 'admin');
+      if (!nombre) return err('Escribe el nombre');
+      if (!/^\d{4}$/.test(pin)) return err('El PIN debe tener 4 dígitos');
+      if (!rol) return err('Elige un rol válido');
+      if (A.state.usuarios.some(x => x.pin === pin)) return err('Ese PIN ya está en uso');
+      const id = 'u' + Date.now().toString(36);
+      A.state.usuarios.push({ id, nombre, pin, rol: rol.id, detalle: rol.detalle, tabs: [...rol.tabs], activo: true });
+      A.audit('acceso creado', nombre + ' · ' + rol.nombre);
+      A.emit(); return ok();
+    },
+    actualizarPlato(id, precio, disponible) {
+      const p=A.MENU.find(x=>x.id===id), valor=Number(precio);
+      if(!p) return err('Plato no encontrado');
+      if(!Number.isFinite(valor)||valor<0) return err('El precio debe ser cero o mayor');
+      p.precio=Math.round(valor*100)/100; p.disponible=!!disponible;
+      A.state.menu=A.MENU.map(x=>({...x}));
+      A.audit('carta actualizada',p.nombre+' · '+A.fmt(p.precio)+(p.disponible?' · disponible':' · agotado'));
+      A.emit(); return ok();
+    },
+    actualizarConfiguracion(datos) {
+      const igv=Number(datos.igv), umbral=Number(datos.umbral), amarilla=Number(datos.amarilla), roja=Number(datos.roja);
+      if(!Number.isFinite(igv)||igv<0||igv>1) return err('IGV debe estar entre 0 y 1');
+      if(![umbral,amarilla,roja].every(x=>Number.isFinite(x)&&x>=0)) return err('Los límites deben ser cero o mayores');
+      if(roja<=amarilla) return err('La alerta roja debe ser mayor que la amarilla');
+      A.state.configuracion={igv,umbralDescuadre:umbral,alertaAmarilla:amarilla,alertaRoja:roja};
+      A.IGV=igv; A.UMBRAL_DESCUADRE=umbral; A.ALERTA_AMARILLA_S=amarilla; A.ALERTA_ROJA_S=roja;
+      A.audit('configuración actualizada','IGV '+(igv*100)+' % · Umbral '+A.fmt(umbral)); A.emit(); return ok();
+    },
+    cargarDatosDemoPanel() {
+      if (A.state.panelDemo) return ok({ existente:true });
+      const ahora=Date.now(), pagos=[...Array(20)].map(()=>['efectivo',32.2]).concat([...Array(8)].map(()=>['tarjeta',31]),[...Array(6)].map(()=>['yape',32]),[['yape',31],['plin',42],['plin',42],['plin',41]]);
+      const nombres=['Lomo saltado','Pisco sour','Ceviche clásico','Ají de gallina','Chicha morada (jarra)'], comprobantes=[];
+      pagos.forEach(([metodo,total],n)=>{
+        const tipo=n===25?'factura':'boleta', serie=tipo==='factura'?'F001':'B001', t=new Date(), h=t.getHours(), rango=Math.min(11,h);
+        t.setHours(Math.max(0,h-rango+Math.floor(n*(rango+1)/38)),Math.min((n*7)%60,t.getMinutes()),0,0);
+        comprobantes.push({id:'demo-'+(n+1),tipo,serie,num:String(n+1).padStart(6,'0'),mesa:n%12+1,metodo,propina:0,t:t.getTime(),lineas:[{nombre:nombres[n%5],cant:1,precio:total}],estado:n>=36?'pendiente':'emitido',demo:true,...A.desglose(total)});
+      });
+      A.state.panelDemo={comprobantes,tiempos:Array(8).fill(380000),auditoria:[
+        {t:ahora-2*60000,usuario:'Mozo',accion:'anulación',detalle:'1 × Ají de gallina · Mesa 8',demo:true},
+        {t:ahora-12*60000,usuario:'Cajero',accion:'descuento',detalle:'10 % con PIN de supervisor',demo:true},
+        {t:ahora-25*60000,usuario:'Cajero',accion:'cierre de caja',detalle:'Diferencia S/ 0.00',demo:true},
+        {t:ahora-42*60000,usuario:'Jefe de producción',accion:'ingreso de inventario',detalle:'2000 g de lomo fino',demo:true}
+      ],turnosCaja:[{demo:true,inicio:ahora-8*3600000,inicial:100,movimientos:[{metodo:'efectivo',monto:644}],cierre:{contado:744,esperado:744,dif:0,t:ahora-60000,usuario:'Cajero'}}]};
+      A.emit(); return ok();
     },
 
     // ----- PRODUCCIÓN -----
@@ -192,14 +275,33 @@
       const poner = (mesa, plato, cant, estado, hace, nota) => {
         const p = A.plato(plato);
         s.items.push({ id: s.sig.item++, mesa, plato, nombre: p.nombre, cant, precio: p.precio, estacion: p.estacion,
-          nota: nota || '', estado, t: ahora - hace * 1000, tListo: ahora - hace * 500, pagado: false });
+          nota: nota || '', estado, t: ahora - hace * 1000,
+          tInicio: estado === 'preparando' || estado === 'listo' || estado === 'servido' ? ahora - hace * 1000 : undefined,
+          tListo: estado === 'listo' || estado === 'servido' ? ahora - hace * 1000 + 380000 : undefined, pagado: false });
         s.mesas[mesa].estado = 'ocupada';
       };
       poner(2, 'lomo', 2, 'servido', 600); poner(2, 'pisco', 2, 'servido', 600);
       poner(5, 'ceviche', 1, 'preparando', 50, 'sin ají'); poner(5, 'arroz', 2, 'pendiente', 20);
       poner(5, 'chicha', 1, 'listo', 100);
-      poner(8, 'aji', 3, 'pendiente', 100, 'una porción sin arroz'); poner(8, 'cerveza', 3, 'pendiente', 95);
-      poner(10, 'huancaina', 1, 'servido', 800); s.mesas[10].estado = 'por_cobrar';
+      poner(8, 'aji', 3, 'pendiente', 360, 'una porción sin arroz'); poner(8, 'cerveza', 3, 'pendiente', 95);
+      s.stock.aceite=900;
+      const pagosDemo=[...Array(20)].map(()=>['efectivo',32.2]).concat([...Array(8)].map(()=>['tarjeta',31]),[...Array(6)].map(()=>['yape',32]),[['yape',31],['plin',42],['plin',42],['plin',41]]);
+      const nombresDemo=['Lomo saltado','Pisco sour','Ceviche clásico','Ají de gallina','Chicha morada (jarra)'];
+      pagosDemo.forEach(([metodo,total],n)=>{
+        const tipo=n===25?'factura':'boleta', serie=tipo==='factura'?'F001':'B001';
+        const num=String(tipo==='factura'?1:n+1).padStart(6,'0');
+        const t=new Date(), ahoraHora=t.getHours(), rango=Math.min(11,ahoraHora), minutoActual=t.getMinutes();
+        t.setHours(Math.max(0,ahoraHora-rango+Math.floor(n*(rango+1)/38)),Math.min((n*7)%60,minutoActual),0,0);
+        const comp={id:s.sig.comp++,tipo,serie,num,mesa:n%12+1,doc:'',nombre:'Clientes varios',metodo,propina:0,t:t.getTime(),lineas:[{nombre:nombresDemo[n%5],cant:1,precio:total}],estado:n===37?'pendiente':'emitido',...A.desglose(total)};
+        s.comprobantes.push(comp); s.caja.movimientos.push({metodo,monto:total,t:comp.t,comp:comp.id});
+      });
+      s.turnosCaja.push({abierta:false,inicio:ahora-8*3600000,inicial:100,movimientos:[{metodo:'efectivo',monto:644,t:ahora-8*3600000}],cierre:{contado:744,esperado:744,dif:0,motivo:'',t:ahora-60000,usuario:'Cajero'}});
+      s.auditoria.push(
+        {t:ahora-2*60000,usuario:'Mozo',accion:'anulación',detalle:'1 × Ají de gallina (mesa 8)'},
+        {t:ahora-12*60000,usuario:'Cajero',accion:'descuento',detalle:'10 % con PIN de supervisor'},
+        {t:ahora-25*60000,usuario:'Cajero',accion:'cierre de caja',detalle:'Diferencia S/ 0.00'},
+        {t:ahora-42*60000,usuario:'Jefe de producción',accion:'ingreso inventario',detalle:'2000 g de lomo fino'}
+      );
       A.audit('demo', 'Datos de ejemplo cargados');
       A.emit();
     }

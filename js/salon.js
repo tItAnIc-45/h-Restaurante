@@ -181,7 +181,7 @@
 
     // Menú
     const menu = [['cocina', 'Cocina'], ['barra', 'Barra']].map(([e, n]) => {
-      const platos = A.MENU.filter(x => x.estacion === e && (!q || x.nombre.toLowerCase().includes(q)));
+      const platos = A.MENU.filter(x => x.disponible !== false && x.estacion === e && (!q || x.nombre.toLowerCase().includes(q)));
       return `<h4>${n}</h4><div class="menu">` +
         (platos.length ? platos.map(x => `<button type="button" class="plato" data-add="${x.id}"><span>${A.esc(x.nombre)}</span><b>${A.fmt(x.precio)}</b></button>`).join('')
           : '<p class="muted" style="grid-column:1/-1;margin:4px 0">Sin resultados.</p>') + '</div>';
