@@ -24,6 +24,7 @@
       sig: { item: 1, comp: 1 },
       caja: { abierta: true, inicial: 100, movimientos: [], cierre: null, inicio: Date.now() },
       turnosCaja: [], stock, prep, auditoria: [], panelDemo: null,
+      mermas: [], // B6: { t, insumo, cant, costo, motivo }
       usuarios: A.USUARIOS.map(u => ({ ...u, activo: true })),
       menu: A.MENU.map(p => ({ ...p })),
       configuracion: { igv: A.IGV, umbralDescuadre: A.UMBRAL_DESCUADRE, alertaAmarilla: A.ALERTA_AMARILLA_S, alertaRoja: A.ALERTA_ROJA_S }
@@ -76,7 +77,8 @@
       lineas.forEach(l => {
         const p = A.plato(l.plato);
         s.items.push({ id: s.sig.item++, mesa, plato: p.id, nombre: p.nombre, cant: l.cant, precio: p.precio,
-          estacion: p.estacion, nota: l.nota || '', estado: 'pendiente', t: Date.now(), pagado: false });
+          estacion: p.estacion, nota: l.nota || '', alergia: !!l.alergia /* B3: lo pone el Salón (tarea A3) */,
+          estado: 'pendiente', t: Date.now(), pagado: false });
       });
       s.mesas[mesa].estado = 'ocupada';
       A.audit('pedido', 'Mesa ' + mesa + ': ' + lineas.length + ' línea(s)');
@@ -254,17 +256,39 @@
     },
 
     // ----- PRODUCCIÓN -----
+    // B7 (a revisar por el líder): la tanda descuenta los insumos de p.insumos (inventario.js).
+    // Igual que en avanzar(): si falta stock no se bloquea, se avisa en 'faltantes'.
     registrarTanda(id) {
       const p = A.PREPARACIONES.find(x => x.id === id);
+      const faltantes = [];
+      (p.insumos || []).forEach(r => {
+        A.state.stock[r.insumo] -= r.cant;
+        if (A.state.stock[r.insumo] < 0 && !faltantes.includes(A.insumo(r.insumo).nombre)) faltantes.push(A.insumo(r.insumo).nombre);
+      });
       A.state.prep[id] += p.tanda;
       A.audit('producción', '+' + p.tanda + ' ' + p.nombre);
       A.emit();
+      return ok({ faltantes });
     },
     // Compra/ingreso de insumo (movimiento de inventario simple)
     ingresarInsumo(id, cantidad) {
       A.state.stock[id] += Number(cantidad) || 0;
       A.audit('ingreso inventario', '+' + cantidad + ' ' + A.insumo(id).nombre);
       A.emit();
+    },
+    // B6 (a revisar por el líder): desperdicio con motivo obligatorio; descuenta stock y queda en la auditoría.
+    registrarMerma(insumoId, cantidad, motivo) {
+      const ins = A.insumo(insumoId), cant = Number(cantidad);
+      if (!ins) return err('El insumo no existe');
+      if (!(cant > 0)) return err('La cantidad debe ser mayor que 0');
+      if (!motivo || !String(motivo).trim()) return err('Indica el motivo de la merma');
+      if (cant > A.state.stock[insumoId]) return err('La merma supera el stock disponible (' + Math.max(0, Math.round(A.state.stock[insumoId])) + ' ' + ins.unidad + ')');
+      A.state.stock[insumoId] -= cant;
+      (A.state.mermas = A.state.mermas || []).unshift({ t: Date.now(), insumo: insumoId, cant, costo: cant * ins.costo, motivo: String(motivo).trim() });
+      A.state.mermas.length = Math.min(A.state.mermas.length, 200);
+      A.audit('merma', '−' + cant + ' ' + ins.unidad + ' de ' + ins.nombre + ' (' + String(motivo).trim() + ')');
+      A.emit();
+      return ok();
     },
 
     // ----- DEMO -----

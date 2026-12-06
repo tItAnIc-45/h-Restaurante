@@ -39,10 +39,14 @@
 
   // Preparaciones base de PRODUCCIÓN (se elaboran en tandas antes del servicio).
   // par = cantidad que debería haber al abrir; tanda = porciones que rinde una tanda.
+  // insumos = lo que consume UNA tanda completa (cantidades de ejemplo: reemplázalas con las fichas del informe).
   A.PREPARACIONES = [
-    { id: 'leche_tigre', nombre: 'Leche de tigre',          par: 30, tanda: 20, stock: 12 },
-    { id: 'crema_aji',   nombre: 'Crema de ají de gallina', par: 25, tanda: 20, stock: 20 },
-    { id: 'chicha_base', nombre: 'Chicha morada (base)',    par: 20, tanda: 10, stock: 5 }
+    { id: 'leche_tigre', nombre: 'Leche de tigre',          par: 30, tanda: 20, stock: 12,
+      insumos: [{ insumo: 'limon', cant: 1000 }, { insumo: 'pescado', cant: 400 }, { insumo: 'cebolla', cant: 200 }, { insumo: 'aji_am', cant: 100 }, { insumo: 'condim', cant: 2 }] },
+    { id: 'crema_aji',   nombre: 'Crema de ají de gallina', par: 25, tanda: 20, stock: 20,
+      insumos: [{ insumo: 'aji_am', cant: 500 }, { insumo: 'leche', cant: 800 }, { insumo: 'pan', cant: 200 }, { insumo: 'nuez', cant: 100 }, { insumo: 'aceite', cant: 100 }] },
+    { id: 'chicha_base', nombre: 'Chicha morada (base)',    par: 20, tanda: 10, stock: 5,
+      insumos: [{ insumo: 'maiz', cant: 1200 }, { insumo: 'azucar', cant: 1000 }, { insumo: 'limon', cant: 200 }] }
   ];
 
   // Receta = cantidad BRUTA de cada insumo por plato (ya incluye la merma).
