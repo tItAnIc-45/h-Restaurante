@@ -1,16 +1,148 @@
-/* Pantallas COCINA y BARRA (tickets). Dueño: Colaborador B. */
-.kds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 800px) { .kds { grid-template-columns: 1fr; } }
-.kds-col h3 { margin-top: 0; display: flex; justify-content: space-between; }
-.ticket { background: var(--panel); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
-.ticket.alerta-amarilla { border-color: var(--ambar); background: var(--warn-bg); color: var(--warn-ink); }
-.ticket.alerta-roja { border-color: var(--aji); background: var(--bad-bg); color: var(--bad-ink); }
-.ticket-cab { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-.ticket-mesa { font: 700 20px Georgia, serif; }
-.ticket-tiempo { font-variant-numeric: tabular-nums; font-weight: 700; }
-.ticket-plato { font-size: 17px; font-weight: 600; margin: 4px 0; }
-.ticket .nota { color: inherit; font-weight: 700; font-style: normal; }
-.ticket .btn { width: 100%; margin-top: 8px; }
-.vacio { color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
-.leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-.leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+/*
+ * Pantallas COCINA, BARRA y PRODUCCIÓN: tema oscuro y piezas visuales compartidas.
+ * Dueño: Colaborador B. (produccion.css usa las piezas de este archivo: tarjetas, indicadores, botones.)
+ *
+ * El tema se activa solo en estas pantallas: kds.js pone la clase "tema-b" en <body> mientras se ven.
+ * Si el equipo quiere TODA la aplicación oscura, basta pasar el bloque "body.tema-b { ... }" a :root en base.css.
+ */
+
+/* ---------- Tema (colores) ---------- */
+body.tema-b {
+  color-scheme: dark;
+  --bg: #120d0b; --panel: #1b1512; --ink: #f6efe8; --muted: #a89d93; --line: rgba(255, 255, 255, .1);
+  --aji: #ea5a3f; --aji-ink: #ffffff; --ambar: #f3b24e; --verde: #3ec3a3;
+  --ok-bg: rgba(62, 195, 163, .16); --ok-ink: #7be0c6;
+  --warn-bg: rgba(243, 178, 78, .16); --warn-ink: #f7c874;
+  --bad-bg: rgba(234, 90, 63, .18); --bad-ink: #ff9c85;
+  --radius: 16px;
+  --violeta: #8b7cf6;
+  --vb-card: rgba(255, 255, 255, .035); --vb-borde: rgba(255, 255, 255, .09);
+  --vb-grad: linear-gradient(135deg, #e8503a, #f98a56);
+  background: radial-gradient(900px 520px at 88% 108%, rgba(255, 122, 64, .13), transparent 62%),
+              radial-gradient(760px 420px at 0% -4%, rgba(234, 70, 50, .09), transparent 62%), var(--bg);
+  background-attachment: fixed;
+}
+
+/* En estas pantallas el contenido aprovecha mejor pantallas grandes (TV de cocina) y los avisos van abajo para no tapar los botones */
+body.tema-b main { max-width: 1760px; }
+body.tema-b .toasts { top: auto; bottom: 20px; right: 20px; left: auto; align-items: flex-end; }
+body.tema-b .toast { background: #2b231f; color: var(--ink); border: 1px solid var(--vb-borde); border-left: 4px solid var(--verde); border-radius: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+body.tema-b .toast.mal { background: #3a1f19; color: #ffc4b6; border-left-color: var(--aji); }
+@media (max-width: 640px) { body.tema-b .toasts { left: 12px; right: 12px; bottom: 12px; } }
+
+/* ---------- Piezas compartidas (.vb = contenedor de estas pantallas) ---------- */
+.vb { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif; }
+.vb h2, .vb h3, .vb h4 { font-family: inherit; }
+.vb .pequeno { font-size: 12.5px; }
+.vb-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 6px 0 22px; }
+.vb-cab h2 { font-size: clamp(28px, 4.4vw, 38px); font-weight: 800; letter-spacing: -.02em; margin: 0; line-height: 1.1; }
+.vb-cab .sub { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.vb-cab-acc { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.vb .btn { border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--vb-borde); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.vb .btn:hover { border-color: rgba(255, 255, 255, .28); }
+.vb .btn:active { transform: scale(.97); }
+.vb .btn:focus-visible, .vb .pill:focus-visible, .kds-seg button:focus-visible { outline: 2px solid var(--ambar); outline-offset: 2px; }
+.vb .btn.primary { background: var(--vb-grad); border-color: transparent; color: #fff; font-weight: 700; box-shadow: 0 8px 22px rgba(234, 90, 63, .3); }
+.vb .btn.primary:hover { box-shadow: 0 10px 26px rgba(234, 90, 63, .45); }
+.vb .btn.listo { background: var(--verde); border-color: transparent; color: #06241d; font-weight: 700; }
+.vb .btn.small { padding: 5px 12px; font-size: 13px; }
+.vb .chip { border-radius: 999px; }
+
+.pill { font: inherit; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--vb-borde); background: rgba(255, 255, 255, .04); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.pill:hover { border-color: rgba(255, 255, 255, .28); }
+.pill.activo { background: var(--ink); border-color: var(--ink); color: #1a1411; }
+.pill-n { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--muted); font-size: 12px; font-weight: 700; text-align: center; }
+.pill.activo .pill-n { background: rgba(0, 0, 0, .12); color: #1a1411; }
+
+.vb-card { background: var(--vb-card); border: 1px solid var(--vb-borde); border-radius: 20px; padding: 18px; backdrop-filter: blur(6px); }
+.vb-card h3 { margin: 0 0 4px; font-size: 17px; font-weight: 700; }
+
+.vb-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 22px 0 0; }
+.vb-kpis.arriba { margin: 0 0 22px; }
+.kpi { position: relative; background: var(--vb-card); border: 1px solid var(--vb-borde); border-radius: 18px; padding: 16px 18px; min-width: 0; }
+.kpi-et { display: block; font-size: 13px; color: var(--muted); padding-right: 28px; }
+.kpi-val { display: block; margin-top: 6px; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi .ico { position: absolute; top: 16px; right: 16px; opacity: .85; }
+.kpi.ambar .kpi-val, .kpi.ambar .ico { color: var(--ambar); }
+.kpi.rojo .kpi-val, .kpi.rojo .ico { color: var(--aji); }
+.kpi.verde .kpi-val, .kpi.verde .ico { color: var(--verde); }
+.kpi.neutro .ico { color: var(--muted); }
+
+/* ---------- Tablero de tickets ---------- */
+.kds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.kds.con-panel { grid-template-columns: repeat(3, minmax(0, 1fr)) 310px; }
+.kds-col h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.vacio { text-align: center; color: var(--muted); padding: 28px 12px; border: 1px dashed var(--vb-borde); border-radius: 18px; }
+.kds-seg { display: none; }
+
+.ticket { --tono: var(--verde); position: relative; background: var(--vb-card); border: 1px solid var(--vb-borde); border-radius: 20px; padding: 16px; margin-bottom: 14px; transition: background .4s, border-color .4s; }
+.ticket[data-alerta="0"] { background: linear-gradient(160deg, rgba(62, 195, 163, .14), rgba(62, 195, 163, .03)); border-color: rgba(62, 195, 163, .38); }
+.ticket.alerta-amarilla { --tono: var(--ambar); background: linear-gradient(160deg, rgba(243, 178, 78, .16), rgba(243, 178, 78, .04)); border-color: rgba(243, 178, 78, .5); }
+.ticket.alerta-roja { --tono: var(--aji); background: linear-gradient(160deg, rgba(234, 90, 63, .2), rgba(234, 90, 63, .05)); border-color: rgba(234, 90, 63, .65); animation: respira 2.4s ease-in-out infinite; }
+@keyframes respira { 0%, 100% { box-shadow: 0 0 0 0 rgba(234, 90, 63, 0); } 50% { box-shadow: 0 0 22px 2px rgba(234, 90, 63, .32); } }
+.ticket.entra { animation: entra .5s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes entra { from { opacity: 0; transform: translateY(-22px) scale(.97); } to { opacity: 1; transform: none; } }
+
+.ticket-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ticket-mesa { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.anillo { position: relative; flex: none; width: 60px; height: 60px; }
+.anillo svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anillo circle { fill: none; stroke-width: 4; }
+.anillo .pista { stroke: rgba(255, 255, 255, .1); }
+.anillo .arco { stroke: var(--tono); stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke .4s; }
+.ticket-tiempo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--tono); font-variant-numeric: tabular-nums; }
+.ticket-plato { margin: 6px 0 12px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.ticket-plato .cant { color: var(--aji); font-weight: 800; margin-right: 2px; }
+.ticket .chip.sub { font-size: 11px; vertical-align: 3px; background: rgba(255, 255, 255, .1); color: var(--muted); }
+.ticket-nota { display: flex; gap: 6px; align-items: flex-start; margin: -4px 0 12px; font-size: 14px; color: var(--ambar); }
+.ticket-nota .ico { margin-top: 2px; flex: none; }
+.ticket .btn { width: 100%; min-height: 48px; font-size: 17px; }
+
+/* B3: alergia, imposible de ignorar */
+.ticket.con-alergia { box-shadow: 0 0 0 2px var(--aji), 0 8px 24px rgba(234, 90, 63, .25); }
+.alergia-banda { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -16px -16px 12px; padding: 9px 14px; background: linear-gradient(135deg, #ef4a35, #ff6a4a); color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; border-radius: 19px 19px 0 0; text-align: center; }
+
+/* Resumen agrupado (Barra) */
+.panel-agrupado .barras { list-style: none; margin: 14px 0 16px; padding: 0; display: grid; gap: 12px; }
+.panel-agrupado .barras li { display: grid; grid-template-columns: minmax(70px, 1fr) 1.2fr 22px; gap: 10px; align-items: center; font-size: 14px; }
+.panel-agrupado .barras b { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+.vacio-txt { color: var(--muted); grid-column: 1 / -1; }
+.barra { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+.barra > i { display: block; height: 100%; border-radius: 999px; transition: width .6s ease; }
+.tono-ambar { background: linear-gradient(90deg, #f3b24e, #ffd27a); }
+.tono-aji { background: linear-gradient(90deg, #ea5a3f, #ff8a5c); }
+.tono-verde { background: linear-gradient(90deg, #2fae91, #6fe0c0); }
+.tono-violeta { background: linear-gradient(90deg, #7a6af0, #a99dff); }
+.stock-bajo { background: rgba(255, 255, 255, .035); border: 1px solid var(--vb-borde); border-radius: 14px; padding: 12px 14px; }
+.stock-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; font-size: 16px; }
+
+/* ---------- Celular y pantallas medianas ---------- */
+@media (max-width: 1180px) {
+  .kds.con-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kds.con-panel .panel-agrupado { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .vb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  /* En celular las 3 columnas se vuelven pestañas: se ve una a la vez, con botones grandes */
+  .kds, .kds.con-panel { grid-template-columns: 1fr; gap: 14px; }
+  .kds-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 5px; margin-bottom: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--vb-borde); border-radius: 16px; }
+  .kds-seg button { font: inherit; font-size: 14px; font-weight: 700; padding: 11px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+  .kds-seg button.activa { background: var(--ink); color: #1a1411; }
+  .kds-seg .pill-n { padding: 0 6px; min-width: 20px; }
+  .kds-seg button.activa .pill-n { background: rgba(0, 0, 0, .12); color: #1a1411; }
+  .kds-col { display: none; }
+  .kds-col.activa { display: block; }
+  .kds-col h3 { display: none; }
+  .vb-cab-acc { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 4px; }
+  .vb-cab-acc::-webkit-scrollbar { display: none; }
+  .vb-cab { margin-bottom: 14px; }
+  .kpi-val { font-size: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket.alerta-roja, .ticket.entra { animation: none; }
+  .anillo .arco, .barra > i { transition: none; }
+}

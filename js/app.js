@@ -4,7 +4,7 @@
  * A.screens.mipantalla = { titulo, render(el) } y agrega su <script> en index.html y su pestaña en TABS.
  */
 (function (A) {
-  const TABS = [['salon', 'Salón'], ['cocina', 'Cocina'], ['barra', 'Barra'], ['produccion', 'Producción'], ['caja', 'Caja']];
+  const TABS = [['salon', 'Salón'], ['cocina', 'Cocina'], ['barra', 'Barra'], ['produccion', 'Producción'], ['caja', 'Caja'], ['admin', 'Administración']];
   A.ui.tab = 'salon';
 
   // ---------- Utilidades de interfaz (las usan todas las pantallas) ----------
@@ -51,8 +51,8 @@
     if (!u) { A.renderLogin(document.getElementById('app')); return; }
     const s = A.state, c = conteos();
     const pend = s.comprobantes.filter(x => x.estado === 'pendiente').length;
-    const tabs = TABS.filter(([k]) => u.tabs.includes(k));
-    if (!u.tabs.includes(A.ui.tab)) A.ui.tab = u.tabs[0];
+    const tabs = TABS.filter(([k]) => k === 'admin' ? !!u.admin : u.tabs.includes(k));
+    if (!tabs.some(([k]) => k === A.ui.tab)) A.ui.tab = u.admin ? 'admin' : u.tabs[0];
     document.getElementById('app').innerHTML = `
       <header class="topbar">
         <span class="brand">Restaurante · prototipo</span>
@@ -75,7 +75,7 @@
         const n = A.api.setOffline(e.target.checked);
         if (!e.target.checked && n) A.toast(n + ' comprobante(s) enviados a SUNAT (simulado)');
       };
-      document.getElementById('demo').onclick = () => { A.api.cargarDemo(); A.toast('Datos de ejemplo cargados'); };
+      document.getElementById('demo').onclick = () => { A.api.cargarDatosDemoPanel(); A.toast('Datos de muestra agregados al panel; tus mesas y caja siguen intactas'); };
       document.getElementById('reset').onclick = () => { A.api.reiniciar(); A.ui.mesaSel = null; A.ui.borrador = []; A.toast('Prototipo reiniciado'); };
     }
     A.screens[A.ui.tab].render(document.getElementById('pantalla'));
